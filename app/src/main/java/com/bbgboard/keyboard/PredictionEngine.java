@@ -33,6 +33,8 @@ public class PredictionEngine {
     private final Map<String, Map<String, Integer>> baseEnBigrams = new HashMap<>();
     private final Map<String, Integer> baseEsWords = new HashMap<>();
     private final Map<String, Map<String, Integer>> baseEsBigrams = new HashMap<>();
+    private final Map<String, Integer> baseFaWords = new HashMap<>();
+    private final Map<String, Map<String, Integer>> baseFaBigrams = new HashMap<>();
     private final Map<String, Integer> baseFrWords = new HashMap<>();
     private final Map<String, Map<String, Integer>> baseFrBigrams = new HashMap<>();
     private final Map<String, Integer> baseHiWords = new HashMap<>();
@@ -43,6 +45,7 @@ public class PredictionEngine {
     private final java.util.TreeMap<String, List<String>> baseArByFold = new java.util.TreeMap<>();
     private final java.util.TreeMap<String, List<String>> baseEnByFold = new java.util.TreeMap<>();
     private final java.util.TreeMap<String, List<String>> baseEsByFold = new java.util.TreeMap<>();
+    private final java.util.TreeMap<String, List<String>> baseFaByFold = new java.util.TreeMap<>();
     private final java.util.TreeMap<String, List<String>> baseFrByFold = new java.util.TreeMap<>();
     private final java.util.TreeMap<String, List<String>> baseHiByFold = new java.util.TreeMap<>();
     private final java.util.TreeMap<String, List<String>> baseBnByFold = new java.util.TreeMap<>();
@@ -74,6 +77,7 @@ public class PredictionEngine {
     // Hindi (Devanagari) is not Latin and not Arabic: it rides the same "not Arabic" branch as
     // English/Spanish, with its own dictionary, learned-word tag, typo map and default words.
     private volatile boolean latinIsHindi = false;
+    private volatile boolean latinIsPersian = false;
     private volatile boolean latinIsFrench = false;
     // Urdu is written in Arabic script but is its own language: it rides the "not Arabic" branch
     // with its own dictionary and learned-word tag, like Hindi, so Arabic and Urdu words never mix.
@@ -101,6 +105,7 @@ public class PredictionEngine {
             t.setPriority(Thread.NORM_PRIORITY - 1);
             t.start();
         }
+        latinIsPersian = KeyboardPreferences.LANG_FA.equals(languageCode);
         latinIsFrench = KeyboardPreferences.LANG_FR.equals(languageCode);
         latinIsSpanish = KeyboardPreferences.LANG_ES.equals(languageCode);
         latinIsHindi = KeyboardPreferences.LANG_HI.equals(languageCode);
@@ -118,6 +123,7 @@ public class PredictionEngine {
                 : latinIsBangla ? KeyboardPreferences.LANG_BN
                 : latinIsRussian ? KeyboardPreferences.LANG_RU
                 : latinIsUrdu ? KeyboardPreferences.LANG_UR
+                : latinIsPersian ? KeyboardPreferences.LANG_FA
                 : latinIsFrench ? KeyboardPreferences.LANG_FR
                 : latinIsIndonesian ? KeyboardPreferences.LANG_ID
                 : latinIsPortugal ? KeyboardPreferences.LANG_PT
@@ -125,9 +131,9 @@ public class PredictionEngine {
                 : (latinIsSpanish ? KeyboardPreferences.LANG_ES : KeyboardPreferences.LANG_EN);
     }
 
-    private Map<String, Integer> currentLatinWords() { return latinIsHindi ? baseHiWords : latinIsBangla ? baseBnWords : latinIsRussian ? baseRuWords : latinIsUrdu ? baseUrWords : latinIsFrench ? baseFrWords : latinIsIndonesian ? baseIdWords : latinIsPortugal ? basePtWords : latinIsBrazil ? basePtBrWords : (latinIsSpanish ? baseEsWords : baseEnWords); }
-    private Map<String, Map<String, Integer>> currentLatinBigrams() { return latinIsHindi ? baseHiBigrams : latinIsBangla ? baseBnBigrams : latinIsRussian ? baseRuBigrams : latinIsUrdu ? baseUrBigrams : latinIsFrench ? baseFrBigrams : latinIsIndonesian ? baseIdBigrams : latinIsPortugal ? basePtBigrams : latinIsBrazil ? basePtBrBigrams : (latinIsSpanish ? baseEsBigrams : baseEnBigrams); }
-    private java.util.TreeMap<String, List<String>> currentLatinByFold() { return latinIsHindi ? baseHiByFold : latinIsBangla ? baseBnByFold : latinIsRussian ? baseRuByFold : latinIsUrdu ? baseUrByFold : latinIsFrench ? baseFrByFold : latinIsIndonesian ? baseIdByFold : latinIsPortugal ? basePtByFold : latinIsBrazil ? basePtBrByFold : (latinIsSpanish ? baseEsByFold : baseEnByFold); }
+    private Map<String, Integer> currentLatinWords() { return latinIsHindi ? baseHiWords : latinIsBangla ? baseBnWords : latinIsRussian ? baseRuWords : latinIsUrdu ? baseUrWords : latinIsPersian ? baseFaWords : latinIsFrench ? baseFrWords : latinIsIndonesian ? baseIdWords : latinIsPortugal ? basePtWords : latinIsBrazil ? basePtBrWords : (latinIsSpanish ? baseEsWords : baseEnWords); }
+    private Map<String, Map<String, Integer>> currentLatinBigrams() { return latinIsHindi ? baseHiBigrams : latinIsBangla ? baseBnBigrams : latinIsRussian ? baseRuBigrams : latinIsUrdu ? baseUrBigrams : latinIsPersian ? baseFaBigrams : latinIsFrench ? baseFrBigrams : latinIsIndonesian ? baseIdBigrams : latinIsPortugal ? basePtBigrams : latinIsBrazil ? basePtBrBigrams : (latinIsSpanish ? baseEsBigrams : baseEnBigrams); }
+    private java.util.TreeMap<String, List<String>> currentLatinByFold() { return latinIsHindi ? baseHiByFold : latinIsBangla ? baseBnByFold : latinIsRussian ? baseRuByFold : latinIsUrdu ? baseUrByFold : latinIsPersian ? baseFaByFold : latinIsFrench ? baseFrByFold : latinIsIndonesian ? baseIdByFold : latinIsPortugal ? basePtByFold : latinIsBrazil ? basePtBrByFold : (latinIsSpanish ? baseEsByFold : baseEnByFold); }
 
     // learnedWords/learnedBigrams/learnedByFold below are shared across every language --
     // that's fine between Arabic and Latin (different Unicode ranges keep them apart
@@ -322,6 +328,7 @@ public class PredictionEngine {
         else if (KeyboardPreferences.LANG_ES.equals(lang)) { asset = "dict_es.txt"; words = baseEsWords; idx = baseEsByFold; }
         else if (KeyboardPreferences.LANG_HI.equals(lang)) { asset = "dict_hi.txt"; words = baseHiWords; idx = baseHiByFold; }
         else if (KeyboardPreferences.LANG_BN.equals(lang)) { asset = "dict_bn.txt"; words = baseBnWords; idx = baseBnByFold; }
+        else if (KeyboardPreferences.LANG_FA.equals(lang)) { asset = "dict_fa.txt"; words = baseFaWords; idx = baseFaByFold; }
         else if (KeyboardPreferences.LANG_FR.equals(lang)) { asset = "dict_fr.txt"; words = baseFrWords; idx = baseFrByFold; }
         else if (KeyboardPreferences.LANG_UR.equals(lang)) { asset = "dict_ur.txt"; words = baseUrWords; idx = baseUrByFold; }
         else if (KeyboardPreferences.LANG_ID.equals(lang)) { asset = "dict_id.txt"; words = baseIdWords; idx = baseIdByFold; }
@@ -1335,6 +1342,7 @@ public class PredictionEngine {
         String sure = isArabic ? COMMON_AR_TYPOS.get(wordLower)
                 : latinIsUrdu ? COMMON_UR_TYPOS.get(wordLower)
                 : (latinIsHindi ? COMMON_HI_TYPOS.get(wordLower)
+                : latinIsPersian ? COMMON_FA_TYPOS.get(wordLower)
                 : latinIsFrench ? COMMON_FR_TYPOS.get(wordLower)
                 : latinIsSpanish ? COMMON_ES_TYPOS.get(wordLower)
                 : latinIsBangla ? BanglaTypos.get(wordLower)
@@ -1356,7 +1364,7 @@ public class PredictionEngine {
             String accented = accentRestoration(wordLower);
             if (accented != null) return matchCase(word, accented);
         }
-        if (!isArabic && !latinIsSpanish && !latinIsHindi && !latinIsFrench && !latinIsIndonesian && !latinIsRussian) {
+        if (!isArabic && !latinIsSpanish && !latinIsHindi && !latinIsPersian && !latinIsFrench && !latinIsIndonesian && !latinIsRussian) {
             String fixed = COMMON_EN_TYPOS.get(wordLower);
             if (fixed != null) return matchCase(word, fixed);
         }
@@ -1470,6 +1478,7 @@ public class PredictionEngine {
     private static final Map<String, String> COMMON_ES_TYPOS = new HashMap<>();
     private static final Map<String, String> COMMON_AR_TYPOS = new HashMap<>();
     private static final Map<String, String> COMMON_HI_TYPOS = new HashMap<>();
+    private static final Map<String, String> COMMON_FA_TYPOS = new HashMap<>();
     private static final Map<String, String> COMMON_FR_TYPOS = new HashMap<>();
     // Urdu: only spellings that are never right (ھ starting a word instead of ہ, and a few
     // well-known misspellings). Everything else stays a suggestion, as with Hindi.
@@ -1568,6 +1577,12 @@ public class PredictionEngine {
         };
         for (int i = 0; i + 1 < es.length; i += 2) {
             COMMON_ES_TYPOS.put(foldUncached(es[i]), es[i + 1]);
+        }
+        String[] fa = {
+
+        };
+        for (int i = 0; i + 1 < fa.length; i += 2) {
+            if (!fa[i].equals(fa[i + 1]) && fa[i].indexOf(' ') < 0) COMMON_FA_TYPOS.put(foldUncached(fa[i]), fa[i + 1]);
         }
         String[] fr = {
             "tres","très", "deja","déjà", "apres","après", "etre","être", "etait","était", "etaient","étaient",
