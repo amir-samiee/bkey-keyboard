@@ -2715,10 +2715,12 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
         } else {
             CharSequence before = textBefore(ic, 1);
             if (before == null || before.length() == 0) {
-                // Nothing before the cursor at all -- there's genuinely nothing to delete,
-                // so report that instead of calling deleteSurroundingText() as a no-op and
-                // refreshing predictions for no reason on every repeat tick.
-                deleted = false;
+                // Field reports no text (e.g. Termux's empty BaseInputConnection editable).
+                // The terminal may still have content — send a real DEL key event so
+                // KEYCODE_DEL-aware hosts handle it; it's a no-op in genuinely empty fields 
+                ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL));
+                ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL));
+                deleted = true;  
             } else {
                 // In Bangla mode delete a whole Bengali visual cluster, so a conjunct is never
                 // shattered into a base letter plus a dangling hasanta. Non-Bengali characters
