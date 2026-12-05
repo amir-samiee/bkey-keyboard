@@ -1555,7 +1555,7 @@ public class MainActivity extends Activity {
         if (KeyboardPreferences.LANG_AR.equals(code)) return tr("العربية", "Arabic");
         if (KeyboardPreferences.LANG_ES.equals(code)) return tr("الإسبانية", "Spanish");
         if (KeyboardPreferences.LANG_HI.equals(code)) return tr("الهندية", "Hindi");
-        if (KeyboardPreferences.LANG_FA.equals(code)) return tr("الفارسیة", "Persian");
+        if (KeyboardPreferences.LANG_FA.equals(code)) return tr("الفارسية", "Persian");
         if (KeyboardPreferences.LANG_FR.equals(code)) return tr("الفرنسية", "French");
         if (KeyboardPreferences.LANG_UR.equals(code)) return tr("الأردية", "Urdu");
         if (KeyboardPreferences.LANG_ID.equals(code)) return tr("الإندونيسية", "Indonesian");
@@ -4577,7 +4577,7 @@ public class MainActivity extends Activity {
         java.util.List<Integer> colorList = new java.util.ArrayList<>(java.util.Arrays.asList(
                 Color.parseColor("#10B981"), Color.parseColor("#3B82F6"), Color.parseColor("#F59E0B"),
                 Color.parseColor("#EC4899"), Color.parseColor("#8B5CF6"), Color.parseColor("#14B8A6"),
-                Color.parseColor("#EF4444"), Color.parseColor("#F97316"), Color.parseColor("#79ff64"),
+                Color.parseColor("#EF4444"), Color.parseColor("#F97316"), Color.parseColor("#ffef63"),
                 Color.parseColor("#0EA5E9"), Color.parseColor("#84CC16"), Color.parseColor("#6366F1")));
         // New languages get a bar only once enabled or used, so the other languages keep their chart.
         if (!prefs.getEnabledLanguages().contains(KeyboardPreferences.LANG_BN)
