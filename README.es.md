@@ -15,7 +15,7 @@
 ![Release](https://img.shields.io/github/v/release/snooptiger9/bkey-keyboard)
 ![Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fsnooptiger9%2Fbkey-keyboard%2Fmain%2Fstats%2Fdownloads-badge.json)
 ![Platform](https://img.shields.io/badge/platform-Android%207.0%2B-3DDC84?logo=android&logoColor=white)
-![Languages](https://img.shields.io/badge/Languages-English%20%2B8-blue)
+![Languages](https://img.shields.io/badge/Languages-English%20%2B9-blue)
 ![License](https://img.shields.io/github/license/snooptiger9/bkey-keyboard)
 ![Last Commit](https://img.shields.io/github/last-commit/snooptiger9/bkey-keyboard)
 [![APKPure](https://img.shields.io/badge/APKPure-v316.0-blue)](https://apkpure.com/p/com.snooptiger9.bkey)
@@ -35,7 +35,7 @@ Si te resulta útil, una <img src="docs/icons/star.svg" width="22" height="22" a
 Keyboard - Classic**, con más personalización y funciones extra: desliza hacia arriba sobre cualquier
 sugerencia para aceptarla al instante, y desliza hacia los lados sobre la fila de letras (dirección
 configurable) para borrar rápido en lugar de pulsar la tecla de retroceso una y otra vez. Es
-totalmente compatible con árabe, inglés, español, hindi, francés, urdu, indonesio, bengalí y portugués (Portugal y Brasil), con una experiencia cuidada para cada idioma.
+totalmente compatible con árabe, inglés, español, hindi, francés, urdu, indonesio, bengalí, portugués (Portugal y Brasil) y ruso, con una experiencia cuidada para cada idioma.
 <br>
 
 <a id="es-features"></a>
@@ -56,7 +56,7 @@ totalmente compatible con árabe, inglés, español, hindi, francés, urdu, indo
 - Mantén pulsada la barra espaciadora y arrastra: mueve el cursor carácter a carácter.
 
   ![Mantén pulsada y arrastra la barra espaciadora para mover el cursor](docs/gifs/cursor_move.gif?v=2)
-- Desliza la barra espaciadora a izquierda/derecha: cambia entre tus idiomas activados (árabe/inglés/español/hindi/francés/urdu/indonesio/bengalí/portugués) sin un botón de idioma aparte.
+- Desliza la barra espaciadora a izquierda/derecha: cambia entre tus idiomas activados (árabe/inglés/español/hindi/francés/urdu/indonesio/bengalí/portugués/ruso) sin un botón de idioma aparte.
 - El francés usa la distribución AZERTY por defecto; QWERTY se elige en Ajustes → Idiomas.
 - Mantén pulsada cualquier tecla: ventana con caracteres alternativos (mayúsculas, acentos y símbolos según el idioma activo).
 
@@ -71,7 +71,7 @@ totalmente compatible con árabe, inglés, español, hindi, francés, urdu, indo
 
   ![Sugerencia automática de emojis](docs/gifs/emoji_suggest.gif?v=2)
 - Atajos de texto: escribe un atajo (p. ej. "omw") y se expande a la frase completa al pulsar espacio.
-- Doble toque en espacio para punto + espacio, y mayúscula automática al inicio de frase (inglés/español/francés/portugués).
+- Doble toque en espacio para punto + espacio, y mayúscula automática al inicio de frase (inglés/español/francés/portugués/ruso).
 - Sugerencias automáticas de códigos de verificación (OTP) desde las notificaciones de WhatsApp y de la app de mensajes — todo se procesa en el dispositivo. *(solo bkey Plus)*
 
 <br>
@@ -128,8 +128,7 @@ totalmente compatible con árabe, inglés, español, hindi, francés, urdu, indo
 >
 > bkey Plus tiene acceso a internet (para la búsqueda de GIF y el buscador de actualizaciones) y acceso a fotos
 > (para pegar imágenes y la sugerencia de captura al portapapeles), y eso hace que Google Play Protect lo marque
-> como "aplicación dañina", algo que confirmamos con nuestras propias pruebas. Hemos apelado el falso positivo ante
-> Google; hasta que se resuelva, es un comportamiento esperado para una app instalada manualmente con estos permisos,
+> como "aplicación dañina". Es un comportamiento esperado para una app instalada manualmente con estos permisos,
 > no malware. ¿Prefieres no verla? Instala la versión estándar de bkey.
 
 <details>
@@ -169,7 +168,7 @@ Dos versiones: elige la que mejor te venga:
 #### <img src="docs/icons/dot-green.svg" width="18" height="18" align="absmiddle" alt=""> bkey (recomendada)
 
 <p>
-<a href="https://github.com/snooptiger9/bkey-keyboard/releases/latest/download/bkey-v328.apk"><img src="docs/images/badges/dl_bkey_es.png" alt="Descargar bkey (APK)" width="300"></a>
+<a href="https://github.com/snooptiger9/bkey-keyboard/releases/latest/download/bkey-v329.apk"><img src="docs/images/badges/dl_bkey_es.png" alt="Descargar bkey (APK)" width="300"></a>
 &nbsp;
 <a href="https://apkpure.com/p/com.snooptiger9.bkey"><img src="docs/images/badges/ap_bkey_es.png" alt="Consigue bkey en APKPure" width="300"></a>
 &nbsp;
@@ -181,7 +180,7 @@ Dos versiones: elige la que mejor te venga:
 #### <img src="docs/icons/dot-blue.svg" width="18" height="18" align="absmiddle" alt=""> bkey Plus
 
 <p>
-<a href="https://github.com/snooptiger9/bkey-keyboard/releases/latest/download/bkey-plus-v328.apk"><img src="docs/images/badges/dl_plus_es.png" alt="Descargar bkey Plus (APK)" width="300"></a>
+<a href="https://github.com/snooptiger9/bkey-keyboard/releases/latest/download/bkey-plus-v329.apk"><img src="docs/images/badges/dl_plus_es.png" alt="Descargar bkey Plus (APK)" width="300"></a>
 &nbsp;
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.snooptiger9.bkey%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fsnooptiger9%2Fbkey-keyboard%22%2C%22author%22%3A%22snooptiger9%22%2C%22name%22%3A%22bkey%20Plus%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Ebkey-plus-v%5B0-9%5D%2B%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D"><img src="docs/images/badges/ob_plus_es.png" alt="Añadir bkey Plus a Obtainium" width="300"></a>
 </p>

@@ -177,6 +177,17 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
     private View oneHandHeaderBtn;
     // Mic in the clipboard header: shown only when the suggestion-bar mic is turned off.
     private View clipMicHeaderBtn;
+    private View clipSettingsHeaderBtn;
+    private View clipResizeHeaderBtn;
+    private View clipEditHeaderBtn;
+    private View clipListFrame;
+    private View textEditPanel;
+    private boolean textEditShowing = false;
+    private boolean textEditSelecting = false;
+    private TextView textEditSelectBtn;
+    // Pad keys that only make sense when the field has text, and Copy, which needs a selection.
+    private final List<View> textEditNeedsText = new ArrayList<>();
+    private View textEditCopyKey;
     private View privacyDot;
     private TextView privacyText;
     private android.animation.ObjectAnimator privacyPulse;
@@ -479,6 +490,7 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
         if (KeyboardPreferences.LANG_PT.equals(code)) return PortugueseUi.EMOJI_CATEGORIES;
         if (KeyboardPreferences.LANG_PT_BR.equals(code)) return PortugueseUi.EMOJI_CATEGORIES_BRAZIL;
         if (KeyboardPreferences.LANG_BN.equals(code)) return BanglaUi.EMOJI_CATEGORIES;
+        if (KeyboardPreferences.LANG_RU.equals(code)) return RussianUi.EMOJI_CATEGORIES;
         return EMOJI_CAT_TITLES_EN;
     }
 
@@ -656,6 +668,16 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
     private final ClipboardManager.OnPrimaryClipChangedListener clipListener = new ClipboardManager.OnPrimaryClipChangedListener() {
         @Override
         public void onPrimaryClipChanged() {
+            // Reading another app's clip can throw (a link to a file we may not open, on older
+            // Android); that must never take the keyboard down.
+            try {
+                handlePrimaryClipChanged();
+            } catch (Exception e) {
+                AppLogger.log("BlackBerryImeService", "onPrimaryClipChanged()", e);
+            }
+        }
+
+        private void handlePrimaryClipChanged() {
             if (clipboardManager == null) return;
             ClipData clip = clipboardManager.getPrimaryClip();
             if (clip != null && clip.getItemCount() > 0
@@ -1111,17 +1133,20 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
                 : KeyboardPreferences.LANG_ID.equals(voiceLang) ? "id-ID"
                 : KeyboardPreferences.LANG_PT.equals(voiceLang) ? "pt-PT"
                 : KeyboardPreferences.LANG_PT_BR.equals(voiceLang) ? "pt-BR"
-                : KeyboardPreferences.LANG_BN.equals(voiceLang) ? "bn-BD" : "en-US");
+                : KeyboardPreferences.LANG_BN.equals(voiceLang) ? "bn-BD"
+                : KeyboardPreferences.LANG_RU.equals(voiceLang) ? "ru-RU" : "en-US");
     }
 
     private final ExecutorService predictionExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "bkey-predict");
+        t.setUncaughtExceptionHandler(AppLogger.BACKGROUND_HANDLER);
         t.setDaemon(true);
         t.setPriority(Thread.NORM_PRIORITY - 1);
         return t;
     });
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "bkey-io");
+        t.setUncaughtExceptionHandler(AppLogger.BACKGROUND_HANDLER);
         t.setDaemon(true);
         t.setPriority(Thread.NORM_PRIORITY - 1);
         return t;
@@ -1226,10 +1251,16 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
             androidx.autofill.inline.v1.InlineSuggestionUi.Style.Builder styleBuilder =
                     androidx.autofill.inline.v1.InlineSuggestionUi.newStyleBuilder();
             if (keyboardView != null) {
-                android.graphics.Bitmap chipBg = keyboardView.renderKeyChipBitmap(dp(170), barH);
+                // A drawable resource tinted to the key color, never a drawn bitmap: the system
+                // copies this style into the password manager's unlock request, and a large
+                // bitmap travels there as a file descriptor, which crashes the browser
+                // ("Not allowed to write file descriptors here") when that request is sent.
+                android.graphics.drawable.Icon chipBg = android.graphics.drawable.Icon
+                        .createWithResource(this, R.drawable.inline_chip_bg)
+                        .setTint(keyboardView.getKeyBgColor());
                 androidx.autofill.inline.common.ViewStyle chipStyle =
                         new androidx.autofill.inline.common.ViewStyle.Builder()
-                                .setBackground(android.graphics.drawable.Icon.createWithBitmap(chipBg))
+                                .setBackground(chipBg)
                                 .setPadding(dp(12), 0, dp(12), 0)
                                 .build();
                 int label = keyboardView.getKeyLabelColor();
@@ -1483,6 +1514,7 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
     public void onUpdateSelection(int oldSelStart, int oldSelEnd, int newSelStart, int newSelEnd, int candidatesStart, int candidatesEnd) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd);
         invalidateTextCache();
+        if (textEditShowing) updateTextEditKeysState();
         if (undoPending) {
             boolean collapsed = newSelStart == newSelEnd;
             boolean atUndo = collapsed && newSelStart == undoCursor;
@@ -1700,7 +1732,7 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
         matchDrawerHeightToKeyboard(clipboardDrawerView);
         matchDrawerHeightToKeyboard(emojiDrawerView);
         // The "one-hand" shortcut in the clipboard header is pointless once it is already on.
-        if (oneHandHeaderBtn != null) oneHandHeaderBtn.setVisibility(mode == 0 ? View.VISIBLE : View.GONE);
+        applyClipHeaderButtons();
         updateOneHandedSwitchButton();
     }
 
@@ -1853,7 +1885,8 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
 
     private void updateClipMicVisibility() {
         if (clipMicHeaderBtn == null || keyboardPrefs == null) return;
-        clipMicHeaderBtn.setVisibility(keyboardPrefs.isVoiceButtonEnabled() || passwordFieldActive ? View.GONE : View.VISIBLE);
+        boolean chosen = keyboardPrefs.getClipHeaderButtons().contains(KeyboardPreferences.CLIP_BTN_MIC);
+        clipMicHeaderBtn.setVisibility(!chosen || keyboardPrefs.isVoiceButtonEnabled() || passwordFieldActive ? View.GONE : View.VISIBLE);
     }
 
     @Override
@@ -1864,8 +1897,9 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
             if (gifPanelShown) hideGifPanel();
 
             updateAbcBackLabels(keyboardView == null || keyboardView.isArabic());
+            showTextEditPanel(false);
             refreshClipboardDrawerList();
-            updateClipMicVisibility();
+            applyClipHeaderButtons();
             if (clipScroll != null) clipScroll.scrollTo(0, 0);
             matchDrawerHeightToKeyboard(clipboardDrawerView);
             refreshBottomBarGeometry();
@@ -2189,6 +2223,7 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
         if (KeyboardPreferences.LANG_PT.equals(code)) return PortugueseUi.get(en, false);
         if (KeyboardPreferences.LANG_PT_BR.equals(code)) return PortugueseUi.get(en, true);
         if (KeyboardPreferences.LANG_BN.equals(code)) return BanglaUi.get(en);
+        if (KeyboardPreferences.LANG_RU.equals(code)) return RussianUi.get(en);
         return en;
     }
 
@@ -2214,6 +2249,7 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
         if (keyboardView != null && keyboardView.isHindi()) return "अआइ";
         // Phonetic Bangla types on Latin keys; BSTI mode returns to Bengali letters.
         if (keyboardView != null && keyboardView.isBangla() && keyboardPrefs.getBanglaLayout() == 1) return "অআই";
+        if (keyboardView != null && keyboardView.isRussian()) return "АБВ";
         return "ABC";
     }
 
@@ -2427,7 +2463,7 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
         }
     }
 
-    /** English, Spanish, French and Indonesian: the languages whose letters have capitals. */
+    /** The Latin-letter languages and Russian: the languages whose letters have capitals. */
     private boolean latinCaseLanguage() {
         return keyboardView != null && !keyboardView.isArabic() && !keyboardView.isHindi()
                 && !keyboardView.isUrdu() && !keyboardView.isBangla();
@@ -2884,6 +2920,21 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
         }
     }
 
+    // Faster swipe-delete: swipes less than this apart count as one run.
+    private static final long SWIPE_DELETE_RUN_MS = 700L;
+    private int swipeDeleteRun = 0;
+    private long lastSwipeDeleteUptime = 0L;
+
+    /** How many words this swipe deletes: 1, or with the faster option on, 2 from the 4th quick
+     *  swipe in a row and 3 from the 7th. A pause longer than SWIPE_DELETE_RUN_MS starts over. */
+    private int wordsForThisSwipe() {
+        long now = SystemClock.uptimeMillis();
+        swipeDeleteRun = (now - lastSwipeDeleteUptime) < SWIPE_DELETE_RUN_MS ? swipeDeleteRun + 1 : 1;
+        lastSwipeDeleteUptime = now;
+        if (!keyboardPrefs.isFastSwipeDelete()) return 1;
+        return swipeDeleteRun >= 7 ? 3 : swipeDeleteRun >= 4 ? 2 : 1;
+    }
+
     @Override
     public boolean onSwipeLeftDeleteWord() {
         InputConnection ic = getCurrentInputConnection();
@@ -2915,16 +2966,19 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
             return true;
         }
 
-        CharSequence cs = textBefore(ic, 64);
+        int words = wordsForThisSwipe();
+        CharSequence cs = textBefore(ic, words > 1 ? 192 : 64);
         if (cs == null || cs.length() == 0) return false;
         String before = cs.toString();
 
         int i = before.length();
-        while (i > 0 && Character.isWhitespace(before.charAt(i - 1))) {
-            i--;
-        }
-        while (i > 0 && !Character.isWhitespace(before.charAt(i - 1))) {
-            i--;
+        for (int w = 0; w < words && i > 0; w++) {
+            while (i > 0 && Character.isWhitespace(before.charAt(i - 1))) {
+                i--;
+            }
+            while (i > 0 && !Character.isWhitespace(before.charAt(i - 1))) {
+                i--;
+            }
         }
         int deleteLength = before.length() - i;
         if (deleteLength > 0) {
@@ -3013,6 +3067,8 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
         boolean pasteMode = lastCopyTime != 0L && (now - lastCopyTime) < PASTE_WINDOW_MS;
 
         if (pasteMode) {
+            // The words-training field takes no paste at all, by any route.
+            if (noPasteField) return false;
             try {
                 finishBanglaComposing();
                 if (ic.performContextMenuAction(android.R.id.paste)) {
@@ -3023,8 +3079,10 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
                 AppLogger.log("BlackBerryImeService", "onSwipeDownCopyPaste()", e);
             }
             android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            if (!noPasteField && cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
-                CharSequence text = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+            // getPrimaryClip() can return null even right after hasPrimaryClip() said yes.
+            ClipData primary = cm != null && cm.hasPrimaryClip() ? cm.getPrimaryClip() : null;
+            if (primary != null && primary.getItemCount() > 0) {
+                CharSequence text = primary.getItemAt(0).coerceToText(this);
                 if (text != null) {
                     finishBanglaComposing();
                     ic.commitText(text, 1);
@@ -3079,7 +3137,7 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
 
         // Number fields show no suggestions, so a tap on the empty bar or a swipe up must not
         // put a word in either (only the code chip above can fill them).
-        if (numericFieldActive || noSuggestionsField) return;
+        if (numericFieldActive) return;
 
         if (!numericFieldActive && hasValidShotChip() && currentPrefix.isEmpty() && chipFieldOk(ic)) {
             if (zoneIndex == 1) {
@@ -3107,6 +3165,10 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
             }
             return;
         }
+
+        // Fields that ask for no suggestions (and password fields) still take the copy and
+        // screenshot chips above, but never a suggested word.
+        if (noSuggestionsField) return;
 
         // Same as the bar: "word." with no space yet is finished, so the pick goes after it.
         String finishedWord = FinishedWord.wordOf(currentPrefix);
@@ -3506,6 +3568,7 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
             soundController.playKeyClick();
             openAppSettingsActivity();
         });
+        clipSettingsHeaderBtn = settingsIconBtn;
 
         ModernIconView micIconBtn = new ModernIconView(this, ModernIconView.ICON_MIC,
                 dimIconC, pillCLight());
@@ -3533,6 +3596,7 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
         lpRes.leftMargin = (int) (5.5f * getResources().getDisplayMetrics().density);
         lpRes.rightMargin = (int) (5.5f * getResources().getDisplayMetrics().density);
         resizeIconBtn.setLayoutParams(lpRes);
+        clipResizeHeaderBtn = resizeIconBtn;
         resizeIconBtn.setOnClickListener(v -> {
             soundController.playKeyClick();
             showKeyboardMain();
@@ -3564,7 +3628,6 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
         lpOne.rightMargin = (int) (5.5f * getResources().getDisplayMetrics().density);
         oneHandIconBtn.setLayoutParams(lpOne);
         oneHandHeaderBtn = oneHandIconBtn;
-        oneHandIconBtn.setVisibility(keyboardPrefs.getOneHandedMode() == 0 ? View.VISIBLE : View.GONE);
         oneHandIconBtn.setOnClickListener(v -> {
             soundController.playKeyClick();
             keyboardPrefs.setOneHandedMode(2);
@@ -3572,11 +3635,25 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
             showKeyboardMain();
         });
 
+        ModernIconView editIconBtn = new ModernIconView(this, ModernIconView.ICON_TEXT_CURSOR,
+                dimIconC, pillCLight());
+        editIconBtn.setStyle(0.64f, 1.7f);
+        LinearLayout.LayoutParams lpEdit = new LinearLayout.LayoutParams(dp(38), dp(38));
+        lpEdit.leftMargin = (int) (5.5f * getResources().getDisplayMetrics().density);
+        lpEdit.rightMargin = (int) (5.5f * getResources().getDisplayMetrics().density);
+        editIconBtn.setLayoutParams(lpEdit);
+        editIconBtn.setOnClickListener(v -> {
+            soundController.playKeyClick();
+            showTextEditPanel(!textEditShowing);
+        });
+        clipEditHeaderBtn = editIconBtn;
+
         header.addView(titleBox);
         header.addView(settingsIconBtn);
         header.addView(oneHandIconBtn);
         header.addView(resizeIconBtn);
         header.addView(micIconBtn);
+        header.addView(editIconBtn);
         header.addView(backIconBtn);
         container.addView(header);
 
@@ -3604,8 +3681,283 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
         clipAbcBackLabel = clipBottomBarRefs.abcLabel;
 
         container.addView(clipContentFrame);
+        clipListFrame = clipContentFrame;
+
+        textEditPanel = buildTextEditPanel();
+        textEditPanel.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        textEditPanel.setVisibility(View.GONE);
+        container.addView(textEditPanel);
+        textEditShowing = false;
+        applyClipHeaderButtons();
 
         return container;
+    }
+
+    /** Shows only the top-bar buttons the user picked (Settings > Clipboard), on top of each
+     *  button's own rule (one-hand only while that mode is off, mic only while the bar's is off). */
+    private void applyClipHeaderButtons() {
+        if (keyboardPrefs == null) return;
+        List<String> chosen = keyboardPrefs.getClipHeaderButtons();
+        if (clipSettingsHeaderBtn != null) clipSettingsHeaderBtn.setVisibility(chosen.contains(KeyboardPreferences.CLIP_BTN_SETTINGS) ? View.VISIBLE : View.GONE);
+        if (clipResizeHeaderBtn != null) clipResizeHeaderBtn.setVisibility(chosen.contains(KeyboardPreferences.CLIP_BTN_RESIZE) ? View.VISIBLE : View.GONE);
+        if (clipEditHeaderBtn != null) clipEditHeaderBtn.setVisibility(chosen.contains(KeyboardPreferences.CLIP_BTN_EDIT) ? View.VISIBLE : View.GONE);
+        if (oneHandHeaderBtn != null) oneHandHeaderBtn.setVisibility(
+                chosen.contains(KeyboardPreferences.CLIP_BTN_ONE_HAND) && keyboardPrefs.getOneHandedMode() == 0 ? View.VISIBLE : View.GONE);
+        updateClipMicVisibility();
+    }
+
+    /** Swaps the clipboard list for the text-editing pad (or back). */
+    private void showTextEditPanel(boolean show) {
+        textEditShowing = show;
+        textEditSelecting = false;
+        updateTextEditSelectLook();
+        if (clipListFrame != null) clipListFrame.setVisibility(show ? View.GONE : View.VISIBLE);
+        if (textEditPanel != null) textEditPanel.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) {
+            for (Object[] l : textEditLabels) {
+                ((TextView) l[0]).setText(uiText((String) l[1], (String) l[2], (String) l[3]));
+            }
+            updateTextEditKeysState();
+        }
+        if (clipCountTv != null) {
+            if (show) {
+                clipCountTv.setText(uiText("تحرير النص", "Text editing", "Edición de texto"));
+            } else {
+                refreshClipboardDrawerList();
+            }
+        }
+    }
+
+    /** Greys out the keys that can't do anything right now: everything but Paste in an empty
+     *  field, and Copy while nothing is selected. Fields that don't share their text (terminals)
+     *  keep every key on, since there is no way to know what is in them. */
+    private void updateTextEditKeysState() {
+        if (!textEditShowing) return;
+        boolean hasText = true;
+        boolean hasSelection = true;
+        InputConnection ic = getCurrentInputConnection();
+        EditorInfo info = getCurrentInputEditorInfo();
+        boolean knowable = ic != null && info != null && info.inputType != android.text.InputType.TYPE_NULL;
+        if (knowable) {
+            try {
+                CharSequence b = ic.getTextBeforeCursor(1, 0);
+                CharSequence a = ic.getTextAfterCursor(1, 0);
+                CharSequence sel = ic.getSelectedText(0);
+                if (b != null && a != null) {
+                    hasSelection = sel != null && sel.length() > 0;
+                    hasText = b.length() > 0 || a.length() > 0 || hasSelection;
+                }
+            } catch (Exception e) {
+                AppLogger.log("BlackBerryImeService", "updateTextEditKeysState()", e);
+            }
+        }
+        for (View v : textEditNeedsText) setTextEditKeyEnabled(v, hasText);
+        if (textEditCopyKey != null) setTextEditKeyEnabled(textEditCopyKey, hasText && hasSelection);
+    }
+
+    /** Like Gboard: the key keeps its background and only its label or arrow turns grey. */
+    private void setTextEditKeyEnabled(View key, boolean on) {
+        key.setEnabled(on);
+        View content = key instanceof ViewGroup && ((ViewGroup) key).getChildCount() > 0
+                ? ((ViewGroup) key).getChildAt(0) : key;
+        content.setAlpha(on ? 1f : 0.3f);
+    }
+
+    private void updateTextEditSelectLook() {
+        if (textEditSelectBtn == null) return;
+        GradientDrawable bg = roundedBg(textEditSelecting ? Color.parseColor("#8AB4F8") : keyBgC(), 10);
+        textEditSelectBtn.setBackground(bg);
+        textEditSelectBtn.setTextColor(textEditSelecting ? Color.parseColor("#0B1B33") : labelC());
+    }
+
+    /** One key press sent to the app, the way a hardware keyboard would. While "Select" is on,
+     *  Shift is held around it so the arrows extend the selection. */
+    private void sendEditKey(int keyCode) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        composer().finish();
+        long t = SystemClock.uptimeMillis();
+        int meta = textEditSelecting ? (KeyEvent.META_SHIFT_ON | KeyEvent.META_SHIFT_LEFT_ON) : 0;
+        if (textEditSelecting) {
+            ic.sendKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT, 0, meta));
+        }
+        ic.sendKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, keyCode, 0, meta));
+        ic.sendKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, keyCode, 0, meta));
+        if (textEditSelecting) {
+            ic.sendKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT, 0, 0));
+        }
+        invalidateTextCache();
+    }
+
+    private void editContextAction(int id) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        if (id == android.R.id.paste && noPasteField) return;
+        composer().finish();
+        try {
+            ic.performContextMenuAction(id);
+        } catch (Exception e) {
+            AppLogger.log("BlackBerryImeService", "editContextAction()", e);
+        }
+        invalidateTextCache();
+    }
+
+    /** A pad key: runs once on touch, and again and again while held when repeat is true. */
+    private View textEditKey(View content, int bgColor, boolean repeat, Runnable action) {
+        FrameLayout key = new FrameLayout(this);
+        key.setBackground(roundedBg(bgColor, 10));
+        content.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        key.addView(content);
+        final Runnable[] repeater = new Runnable[1];
+        repeater[0] = () -> {
+            action.run();
+            uiHandler.postDelayed(repeater[0], 60L);
+        };
+        key.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    if (!v.isEnabled()) return true;
+                    v.setAlpha(0.6f);
+                    soundController.playKeyClick();
+                    action.run();
+                    if (repeat) uiHandler.postDelayed(repeater[0], 400L);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    v.setAlpha(1f);
+                    uiHandler.removeCallbacks(repeater[0]);
+                    return true;
+                default:
+                    return true;
+            }
+        });
+        return key;
+    }
+
+    /** Labels of the text-editing pad with their {ar, en, es} texts, re-read on every open
+     *  so they follow the keyboard's current language. */
+    private final List<Object[]> textEditLabels = new ArrayList<>();
+
+    private TextView textEditLabel(String ar, String en, String es) {
+        TextView tv = new TextView(this);
+        tv.setText(uiText(ar, en, es));
+        textEditLabels.add(new Object[]{tv, ar, en, es});
+        tv.setTextColor(labelC());
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        tv.setGravity(Gravity.CENTER);
+        // Long words (Russian "Выделить всё") wrap to a second line instead of being cut.
+        tv.setMaxLines(2);
+        return tv;
+    }
+
+    /** A chevron (0 left, 1 right, 2 up, 3 down) or a chevron against a bar (4 line start, 5 line end). */
+    private View textEditGlyph(final int kind) {
+        final int color = labelC();
+        return new View(this) {
+            private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            @Override
+            protected void onDraw(android.graphics.Canvas c) {
+                paint.setColor(color);
+                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                paint.setStrokeWidth(dp(2));
+                paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+                float cx = getWidth() / 2f, cy = getHeight() / 2f, a = dp(6);
+                android.graphics.Path p = new android.graphics.Path();
+                switch (kind) {
+                    case 0: case 4:
+                        p.moveTo(cx + a * 0.5f, cy - a); p.lineTo(cx - a * 0.5f, cy); p.lineTo(cx + a * 0.5f, cy + a);
+                        if (kind == 4) c.drawLine(cx - a * 1.3f, cy - a, cx - a * 1.3f, cy + a, paint);
+                        break;
+                    case 1: case 5:
+                        p.moveTo(cx - a * 0.5f, cy - a); p.lineTo(cx + a * 0.5f, cy); p.lineTo(cx - a * 0.5f, cy + a);
+                        if (kind == 5) c.drawLine(cx + a * 1.3f, cy - a, cx + a * 1.3f, cy + a, paint);
+                        break;
+                    case 2:
+                        p.moveTo(cx - a, cy + a * 0.5f); p.lineTo(cx, cy - a * 0.5f); p.lineTo(cx + a, cy + a * 0.5f);
+                        break;
+                    default:
+                        p.moveTo(cx - a, cy - a * 0.5f); p.lineTo(cx, cy + a * 0.5f); p.lineTo(cx + a, cy - a * 0.5f);
+                }
+                c.drawPath(p, paint);
+            }
+        };
+    }
+
+    private View needsText(View key) {
+        textEditNeedsText.add(key);
+        return key;
+    }
+
+    private LinearLayout.LayoutParams weighted(boolean vertical, float weight, int gap) {
+        LinearLayout.LayoutParams lp = vertical
+                ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, weight)
+                : new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight);
+        lp.setMargins(gap, gap, gap, gap);
+        return lp;
+    }
+
+    /** Gboard-style text editing pad: arrows and Select on the left, Select all / Copy / Paste /
+     *  Backspace on the right, and line start / line end at the bottom. Arrow keys are real key
+     *  presses, so they also work in terminals. */
+    private View buildTextEditPanel() {
+        int g = dp(3);
+        int keyC = keyBgC();
+        textEditNeedsText.clear();
+        textEditLabels.clear();
+        int sideC = (labelC() & 0x00FFFFFF) | 0x26000000;
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.HORIZONTAL);
+        panel.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        panel.setPadding(dp(5), dp(5), dp(5), dp(8));
+        panel.setBackgroundColor(shellC());
+
+        LinearLayout left = new LinearLayout(this);
+        left.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout arrows = new LinearLayout(this);
+        arrows.setOrientation(LinearLayout.HORIZONTAL);
+        arrows.addView(needsText(textEditKey(textEditGlyph(0), keyC, true, () -> sendEditKey(KeyEvent.KEYCODE_DPAD_LEFT))), weighted(false, 1f, g));
+
+        LinearLayout middle = new LinearLayout(this);
+        middle.setOrientation(LinearLayout.VERTICAL);
+        middle.addView(needsText(textEditKey(textEditGlyph(2), keyC, true, () -> sendEditKey(KeyEvent.KEYCODE_DPAD_UP))), weighted(true, 1f, g));
+        textEditSelectBtn = textEditLabel("تحديد", "Select", "Seleccionar");
+        View selectKey = textEditKey(textEditSelectBtn, Color.TRANSPARENT, false, () -> {
+            textEditSelecting = !textEditSelecting;
+            updateTextEditSelectLook();
+        });
+        middle.addView(needsText(selectKey), weighted(true, 1f, g));
+        middle.addView(needsText(textEditKey(textEditGlyph(3), keyC, true, () -> sendEditKey(KeyEvent.KEYCODE_DPAD_DOWN))), weighted(true, 1f, g));
+        arrows.addView(middle, weighted(false, 1f, 0));
+
+        arrows.addView(needsText(textEditKey(textEditGlyph(1), keyC, true, () -> sendEditKey(KeyEvent.KEYCODE_DPAD_RIGHT))), weighted(false, 1f, g));
+        left.addView(arrows, weighted(true, 3f, 0));
+
+        LinearLayout bottom = new LinearLayout(this);
+        bottom.setOrientation(LinearLayout.HORIZONTAL);
+        bottom.addView(needsText(textEditKey(textEditGlyph(4), keyC, false, () -> sendEditKey(KeyEvent.KEYCODE_MOVE_HOME))), weighted(false, 1f, g));
+        bottom.addView(needsText(textEditKey(textEditGlyph(5), keyC, false, () -> sendEditKey(KeyEvent.KEYCODE_MOVE_END))), weighted(false, 1f, g));
+        left.addView(bottom, weighted(true, 1f, 0));
+        panel.addView(left, weighted(false, 3f, 0));
+
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.addView(needsText(textEditKey(textEditLabel("تحديد الكل", "Select all", "Seleccionar todo"), sideC, false,
+                () -> editContextAction(android.R.id.selectAll))), weighted(true, 1f, g));
+        textEditCopyKey = textEditKey(textEditLabel("نسخ", "Copy", "Copiar"), sideC, false,
+                () -> editContextAction(android.R.id.copy));
+        right.addView(textEditCopyKey, weighted(true, 1f, g));
+        right.addView(textEditKey(textEditLabel("لصق", "Paste", "Pegar"), sideC, false,
+                () -> editContextAction(android.R.id.paste)), weighted(true, 1f, g));
+        ModernIconView del = new ModernIconView(this, ModernIconView.ICON_BACKSPACE, labelC(), Color.TRANSPARENT);
+        del.setStyle(0.55f, 1.8f);
+        right.addView(needsText(textEditKey(del, sideC, true, this::onBackspaceSingle)), weighted(true, 1f, g));
+        panel.addView(right, weighted(false, 1f, 0));
+
+        updateTextEditSelectLook();
+        return panel;
     }
 
     private void refreshClipboardDrawerList() {
@@ -3613,7 +3965,7 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
         clipsListContainer.removeAllViews();
 
         if (keyboardPrefs.isIncognitoMode()) {
-            if (clipCountTv != null) clipCountTv.setText("");
+            if (clipCountTv != null && !textEditShowing) clipCountTv.setText("");
             LinearLayout incog = new LinearLayout(this);
             incog.setOrientation(LinearLayout.VERTICAL);
             incog.setGravity(Gravity.CENTER);
@@ -3643,7 +3995,7 @@ public class BlackBerryImeService extends InputMethodService implements BlackBer
         boolean hasShotThumb = keyboardPrefs.isScreenshotClipEnabled() && ScreenshotClip.exists(this);
 
         List<ClipboardRepository.ClipEntry> clips = clipboardRepo.getClips();
-        if (clipCountTv != null) {
+        if (clipCountTv != null && !textEditShowing) {
             if (clips.isEmpty()) {
                 clipCountTv.setText("");
             } else {

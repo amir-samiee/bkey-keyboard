@@ -961,6 +961,42 @@ public class MainActivity extends Activity {
         return b;
     }
 
+    /**
+     * A group like Gboard's settings: a blue title, then the tiles that belong together joined
+     * into one card (round corners only at the top of the first and the bottom of the last, a
+     * thin gap between them).
+     */
+    private void addGroup(LinearLayout root, String title, View... tiles) {
+        TextView header = new TextView(this);
+        header.setText(title);
+        header.setTextColor(Color.parseColor(dm("#2563EB")));
+        header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        header.setPaddingRelative(dp(16), dp(14), dp(16), dp(8));
+        root.addView(header);
+        int n = tiles.length;
+        for (int i = 0; i < n; i++) {
+            View t = tiles[i];
+            float top = i == 0 ? dp(16) : dp(4);
+            float bottom = i == n - 1 ? dp(16) : dp(4);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(Color.parseColor(dm("#FFFFFF")));
+            bg.setCornerRadii(new float[]{top, top, top, top, bottom, bottom, bottom, bottom});
+            t.setBackground(bg);
+            ViewGroup.LayoutParams raw = t.getLayoutParams();
+            LinearLayout.LayoutParams lp = raw instanceof LinearLayout.LayoutParams
+                    ? (LinearLayout.LayoutParams) raw
+                    : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = 0;
+            lp.leftMargin = 0;
+            lp.rightMargin = 0;
+            lp.setMarginStart(0);
+            lp.setMarginEnd(0);
+            lp.bottomMargin = i == n - 1 ? dp(8) : dp(2);
+            t.setLayoutParams(lp);
+            root.addView(t);
+        }
+    }
+
     private LinearLayout createGroupedWhiteCard() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -1526,6 +1562,7 @@ public class MainActivity extends Activity {
         if (KeyboardPreferences.LANG_BN.equals(code)) return tr("البنغالية", "Bangla");
         if (KeyboardPreferences.LANG_PT.equals(code)) return tr("البرتغالية (البرتغال)", "Portuguese (Portugal)");
         if (KeyboardPreferences.LANG_PT_BR.equals(code)) return tr("البرتغالية (البرازيل)", "Portuguese (Brazil)");
+        if (KeyboardPreferences.LANG_RU.equals(code)) return tr("الروسية", "Russian");
         return tr("الإنجليزية", "English");
     }
 
@@ -1687,6 +1724,7 @@ public class MainActivity extends Activity {
         if ("ID".equals(c)) return KeyboardPreferences.LANG_ID;
         if ("BD".equals(c)) return KeyboardPreferences.LANG_BN;
         if ("BR".equals(c)) return KeyboardPreferences.LANG_PT_BR;
+        if (java.util.Arrays.asList("RU", "BY", "KZ", "KG").contains(c)) return KeyboardPreferences.LANG_RU;
         if (java.util.Arrays.asList("PT", "AO", "MZ", "CV", "GW", "ST", "TL").contains(c)) return KeyboardPreferences.LANG_PT;
         if (java.util.Arrays.asList("US", "GB", "CA", "AU", "NZ", "IE").contains(c)) return KeyboardPreferences.LANG_EN;
         return null;
@@ -2148,37 +2186,38 @@ public class MainActivity extends Activity {
 
     private void openPreferencesScreen() {
         LinearLayout root = createSubScreenTemplate(tr("التفضيلات", "Preferences"));
+        final List<View> prefTiles = new ArrayList<>();
 
-        root.addView(createSwitchTile(
+        prefTiles.add(createSwitchTile(
                 tr("أحرف كبيرة تلقائياً بداية كل جملة", "Auto-capitalize sentences"),
-                tr("يكبّر أول حرف في كل جملة وسطر جديد في اللغات بالحروف اللاتينية",
-                        "Capitalizes the first letter of each sentence and new line in Latin-letter languages"),
+                tr("يكبّر أول حرف في كل جملة وسطر جديد في اللغات بالحروف اللاتينية والروسية",
+                        "Capitalizes the first letter of each sentence and new line in Latin-letter languages and Russian"),
                 prefs.isAutoCapitalizeSentences(),
                 checked -> prefs.setAutoCapitalizeSentences(checked)
         ));
 
-        root.addView(createSwitchTile(
+        prefTiles.add(createSwitchTile(
                 tr("عرض الحروف الإنجليزية كابيتال دائماً", "Always show uppercase English keycaps"),
                 tr("يعرض حروف الكيبورد الإنجليزي (Q W E R T Y) كابيتال عريضة وواضحة", "Shows the English keys (Q W E R T Y) in bold capitals"),
                 prefs.isAlwaysShowUppercaseKeycapsEn(),
                 checked -> prefs.setAlwaysShowUppercaseKeycapsEn(checked)
         ));
 
-        root.addView(createSwitchTile(
+        prefTiles.add(createSwitchTile(
                 tr("نقطة ومسافة تلقائياً عند ضغط المسافة مرتين", "Double-tap space for period"),
                 tr("ضغطتان سريعتان على المسافة تضع نقطة وتتبعها بمسافة", "Two quick taps on space insert a period followed by a space"),
                 prefs.isDoubleSpacePeriod(),
                 checked -> prefs.setDoubleSpacePeriod(checked)
         ));
 
-        root.addView(createSwitchTile(
+        prefTiles.add(createSwitchTile(
                 tr("الرجوع للحروف بعد الفاصلة العليا", "Auto-switch after apostrophe"),
                 tr("في لوحة الرموز، يرجع للحروف تلقائياً بعد كتابة الفاصلة العليا (')", "In the symbols layout, switch back to the letters after typing an apostrophe (')"),
                 prefs.isAutoSwitchAfterApostrophe(),
                 checked -> prefs.setAutoSwitchAfterApostrophe(checked)
         ));
 
-        root.addView(createSwitchTile(
+        prefTiles.add(createSwitchTile(
                 tr("مسافة تلقائية بعد ؟ و !", "Auto-space after ? and !"),
                 tr("يضيف مسافة عند كتابة حرف أو رقم مباشرة بعد ؟ أو !",
                         "Adds a space when you type a letter or number right after ? or !"),
@@ -2186,7 +2225,7 @@ public class MainActivity extends Activity {
                 checked -> prefs.setAutoSpaceAfterPunctuation(checked)
         ));
 
-        root.addView(createSwitchTile(
+        prefTiles.add(createSwitchTile(
                 tr("حذف المسافة قبل النقطة والفاصلة", "Remove the space before . and ,"),
                 tr("بعد اختيار اقتراح، تلتصق النقطة أو الفاصلة بالكلمة بدل أن تأتي بعد مسافة",
                         "After a suggestion, a period or comma sticks to the word instead of following a space"),
@@ -2194,26 +2233,34 @@ public class MainActivity extends Activity {
                 checked -> prefs.setRemoveSpaceBeforePunct(checked)
         ));
 
-        root.addView(createSwitchTile(
+        prefTiles.add(createSwitchTile(
                 tr("صف الأرقام أعلى الحروف", "Number row"),
                 tr("يضيف صفاً دائماً من الأرقام 1-0 أعلى الكيبورد بدون الحاجة لفتح الرموز", "Adds a permanent 1-0 row above the keyboard, no need to open symbols"),
                 prefs.isNumberRowEnabled(),
                 checked -> prefs.setNumberRowEnabled(checked)
         ));
 
-        root.addView(createSwitchTile(
+        prefTiles.add(createSwitchTile(
                 tr("صف الأرقام لكلمات المرور", "Number row for passwords"),
                 tr("يظهر صف الأرقام دائماً عند إدخال كلمة مرور، حتى لو كان صف الأرقام العام معطلاً", "Always shows the number row in password fields, even if it's off elsewhere"),
                 prefs.isNumberRowForPasswords(),
                 checked -> prefs.setNumberRowForPasswords(checked)
         ));
 
-        root.addView(createSwitchTile(
+        prefTiles.add(createSwitchTile(
                 tr("أرقام عربية هندية (١٢٣) في صف الأرقام", "Arabic-Indic digits (١٢٣)"),
                 tr("يكتب ١٢٣ بدل 123 عند استخدام الكيبورد العربي (يعمل مع صف الأرقام)", "Types ١٢٣ instead of 123 on the Arabic keyboard (works with the number row)"),
                 prefs.isArabicIndicDigits(),
                 checked -> prefs.setArabicIndicDigits(checked)
         ));
+
+        // 0 auto-capitalize, 1 uppercase keycaps, 2 double-space period, 3 apostrophe switch,
+        // 4 space after ? !, 5 no space before . , 6 number row, 7 number row for passwords,
+        // 8 Arabic-Indic digits.
+        addGroup(root, tr("الكتابة", "Typing"),
+                prefTiles.get(0), prefTiles.get(2), prefTiles.get(4), prefTiles.get(5), prefTiles.get(3));
+        addGroup(root, tr("الأزرار والأرقام", "Keys & numbers"),
+                prefTiles.get(1), prefTiles.get(6), prefTiles.get(7), prefTiles.get(8));
 
         addFoldSection(root, tr("وضع التخفي", "Incognito mode"),
                 createSwitchTile(
@@ -2437,8 +2484,8 @@ public class MainActivity extends Activity {
 
         root.addView(buildSizerCard(
                 tr("ارتفاع الكيبورد العام", "Overall keyboard height"),
-                Math.round(prefs.getKeyboardScale() * 100), 100, 70, 145,
-                pct -> prefs.setKeyboardScale(pct / 100f),
+                Math.round(prefs.getKeyboardScale() / KeyboardPreferences.DEFAULT_KEYBOARD_SCALE * 100), 100, 68, 139,
+                pct -> prefs.setKeyboardScale(pct / 100f * KeyboardPreferences.DEFAULT_KEYBOARD_SCALE),
                 pct -> pct + "%"));
 
         root.addView(buildSizerCard(
@@ -2942,15 +2989,16 @@ public class MainActivity extends Activity {
 
     private void openCorrectionsAndMemoryScreen() {
         LinearLayout root = createSubScreenTemplate(tr("التصحيح والاقتراحات", "Corrections & suggestions"));
+        final List<View> corrTiles = new ArrayList<>();
 
-        root.addView(createSwitchTile(
+        corrTiles.add(createSwitchTile(
                 tr("حفظ الكلمات الجديدة تلقائياً أثناء الكتابة", "Save new words automatically while typing"),
                 tr("يتعلم الكيبورد أي كلمة جديدة تكتبها ويحفظها في ذاكرته", "The keyboard learns any new word you type and remembers it"),
                 prefs.isAutoLearnEnabled(),
                 checked -> prefs.setAutoLearnEnabled(checked)
         ));
 
-        root.addView(createSwitchTile(
+        corrTiles.add(createSwitchTile(
                 tr("توقع الكلمة التالية تلقائياً بعد المسافة", "Predict the next word automatically after space"),
                 tr("يعرض أكثر 3 كلمات متوقعة بناءً على سياق جملتك السابقة", "Shows the top 3 predicted words based on your previous sentence"),
                 prefs.isNextWordPredictionEnabled(),
@@ -2958,7 +3006,7 @@ public class MainActivity extends Activity {
         ));
 
         final View[] autoCorrectStrongTile = new View[1];
-        root.addView(createSwitchTile(
+        corrTiles.add(createSwitchTile(
                 tr("تصحيح تلقائي صامت عند المسافة", "Silent auto-correct on space"),
                 tr("عند المسافة يستبدل الكلمة الخاطئة بأقرب كلمة صحيحة. اضغط المسح فوراً للتراجع. عند إطفائه يظهر التصحيح كاقتراح فقط",
                         "On space, replaces a misspelled word with the closest correct one. Backspace right away to undo. When off, the fix only shows as a suggestion"),
@@ -2982,7 +3030,13 @@ public class MainActivity extends Activity {
         strongLp.setMarginStart(dp(18));
         strongTile.setLayoutParams(strongLp);
         autoCorrectStrongTile[0] = strongTile;
-        root.addView(strongTile);
+        corrTiles.add(strongTile);
+        addGroup(root, tr("الاقتراحات", "Suggestions"), corrTiles.get(0), corrTiles.get(1));
+        addGroup(root, tr("التصحيح التلقائي", "Auto-correct"), corrTiles.get(2), corrTiles.get(3));
+        // A tile on its own after a group gets a little room above it.
+        View voiceGap = new View(this);
+        voiceGap.setLayoutParams(new LinearLayout.LayoutParams(1, dp(8)));
+        root.addView(voiceGap);
 
         root.addView(createSwitchTile(
                 tr("زر الكتابة بالصوت (المايك)", "Voice typing button (mic)"),
@@ -3629,15 +3683,16 @@ public class MainActivity extends Activity {
 
     private void openGesturesScreen() {
         LinearLayout root = createSubScreenTemplate(tr("إيماءات السحب والأنميشن", "Swipe gestures & animation"));
+        final List<View> gestTiles = new ArrayList<>();
 
-        root.addView(createSwitchTile(
+        gestTiles.add(createSwitchTile(
                 tr("أنميشن طيران الكلمة الواضح لأعلى الشاشة خارج الكيبورد", "Clear flying-word animation above the keyboard"),
                 tr("عند السحب للأعلى تنطلق الكلمة المختارة من صندوق الاقتراحات لأعلى الشاشة بسرعة متزنة ووضوح عالٍ ثم تتلاشى", "When you swipe up, the chosen word flies above the keyboard and fades"),
                 prefs.isSwipeUpAnimationEnabled(),
                 checked -> prefs.setSwipeUpAnimationEnabled(checked)
         ));
 
-        root.addView(createSwitchTile(
+        gestTiles.add(createSwitchTile(
                 tr("أنميشن ارتداد الزر عند الضغط", "Key bounce animation on press"),
                 tr("الزر ينضغط ثم يرتد مع كل نقرة",
                         "The key shrinks and springs back on each tap"),
@@ -3645,14 +3700,14 @@ public class MainActivity extends Activity {
                 checked -> prefs.setKeyBounceAnimationEnabled(checked)
         ));
 
-        root.addView(createSwitchTile(
+        gestTiles.add(createSwitchTile(
                 tr("بوب أب معاينة الحرف عند اللمس", "Popup on key press"),
                 tr("يظهر الحرف مكبّراً فوق الزر عند الضغط عليه، ويختفي عند بدء السحب", "Shows the letter enlarged above the key when you press it. Hides when you start swiping"),
                 prefs.isKeyPreviewPopupEnabled(),
                 checked -> prefs.setKeyPreviewPopupEnabled(checked)
         ));
 
-        root.addView(createSwitchTile(
+        gestTiles.add(createSwitchTile(
                 tr("السحب الأفقي لمسح كلمة كاملة", "Horizontal swipe to delete a whole word"),
                 tr("اسحب أفقياً فوق الحروف لحذف آخر كلمة دفعة واحدة",
                         "Swipe sideways over the keys to delete the last word at once"),
@@ -3682,7 +3737,6 @@ public class MainActivity extends Activity {
         }
         selectCard.addView(selectTile);
         selectCard.addView(selectModes);
-        root.addView(selectCard);
 
         // Swipe down can only do one job: copy/paste OR open/close the symbols layout. Turning one
         // on switches the other one off (the preference setters do it, these switches mirror it).
@@ -3715,8 +3769,6 @@ public class MainActivity extends Activity {
                 && ((ViewGroup) symbolsTile).getChildAt(1) instanceof ModernToggleSwitch) {
             downSwitches[1] = (ModernToggleSwitch) ((ViewGroup) symbolsTile).getChildAt(1);
         }
-        root.addView(copyPasteTile);
-        root.addView(symbolsTile);
 
         LinearLayout dirCard = createGroupedWhiteCard();
         dirCard.setPadding(dp(16), dp(16), dp(16), dp(16));
@@ -3740,7 +3792,21 @@ public class MainActivity extends Activity {
         dirNote.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         dirNote.setPadding(0, dp(8), 0, 0);
         dirCard.addView(dirNote);
-        root.addView(dirCard);
+
+        // 0 flying word, 1 key bounce, 2 key popup, 3 swipe to delete a word.
+        addGroup(root, tr("الأنميشن", "Animation"), gestTiles.get(0), gestTiles.get(1), gestTiles.get(2));
+        View fastDeleteTile = createSwitchTile(
+                tr("تسريع السحب للمسح", "Faster swipe-delete"),
+                tr("إذا سحبت عدة مرات متتالية بسرعة يبدأ يمسح كلمتين ثم ثلاث، ويرجع لكلمة واحدة إذا توقفت",
+                        "Several quick swipes in a row start deleting two words, then three. It goes back to one word when you pause"),
+                prefs.isFastSwipeDelete(),
+                checked -> prefs.setFastSwipeDelete(checked));
+        addGroup(root, tr("السحب للمسح", "Swipe to delete"), gestTiles.get(3), fastDeleteTile, dirCard);
+        addGroup(root, tr("السحب للتحديد", "Swipe to select"), selectCard);
+        addGroup(root, tr("السحب للأسفل", "Swipe down"), copyPasteTile, symbolsTile);
+        View spaceGap = new View(this);
+        spaceGap.setLayoutParams(new LinearLayout.LayoutParams(1, dp(8)));
+        root.addView(spaceGap);
 
         root.addView(createSwitchTile(
                 tr("تحريك المؤشر بالضغط المستمر على زر المسافة", "Move the cursor by holding and dragging the space bar"),
@@ -4020,13 +4086,6 @@ public class MainActivity extends Activity {
             ));
         }
         appCard.addView(createMenuRow(
-                ModernIconView.ICON_SPARKLE,
-                tr("ما الجديد في v", "What's new in v") + ver,
-                null,
-                true,
-                this::openWhatsNewScreen
-        ));
-        appCard.addView(createMenuRow(
                 ModernIconView.ICON_CODE,
                 tr("الكود المصدري", "Source code"),
                 null,
@@ -4060,73 +4119,6 @@ public class MainActivity extends Activity {
                 this::openErrorLogScreen
         ));
         root.addView(dataCard);
-    }
-
-    // The exact line in RELEASE_NOTES.md that starts the Plus-only part of the notes. The standard
-    // build stops showing the notes at this line; keep the heading written exactly like this.
-    private static final String PLUS_ONLY_NOTES_MARKER = "**bkey Plus only**";
-
-    private void openWhatsNewScreen() {
-        LinearLayout root = createSubScreenTemplate(
-                tr("ما الجديد", "What's new"), this::openAboutScreen);
-        String notes = "";
-        try (java.io.InputStream in = getAssets().open("release_notes.md");
-             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
-            byte[] buf = new byte[2048];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            notes = out.toString("UTF-8");
-        } catch (Exception e) {
-            AppLogger.log("MainActivity", "openWhatsNewScreen() read", e);
-        }
-
-        LinearLayout card = createGroupedWhiteCard();
-        card.setPadding(dp(16), dp(14), dp(16), dp(10));
-        boolean any = false;
-        for (String line : notes.split("\n")) {
-            line = line.trim();
-            if (!BuildConfig.OTP_FEATURES_ENABLED && line.equals(PLUS_ONLY_NOTES_MARKER)) break;
-            if (line.isEmpty() || line.startsWith("<!--")) continue;
-            // Shown as a heading: the plain bold line would lose its first "*" to the bullet stripping below.
-            if (line.equals(PLUS_ONLY_NOTES_MARKER)) line = "### bkey Plus only";
-            TextView tv = new TextView(this);
-            tv.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-            tv.setTextColor(Color.parseColor(dm("#374151")));
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-            tv.setLineSpacing(dp(2), 1f);
-            if (line.startsWith("#")) {
-                tv.setText(line.replaceFirst("^#+\\s*", ""));
-                tv.setTextColor(Color.parseColor(dm("#111827")));
-                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
-                tv.setTypeface(Typeface.DEFAULT_BOLD);
-                tv.setPadding(0, 0, 0, dp(8));
-            } else {
-                String body = line.replaceFirst("^[-*]\\s*", "");
-                SpannableStringBuilder sb = new SpannableStringBuilder();
-                String[] parts = body.split("\\*\\*", -1);
-                for (int i = 0; i < parts.length; i++) {
-                    int st = sb.length();
-                    sb.append(parts[i]);
-                    if (i % 2 == 1) {
-                        sb.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), st, sb.length(),
-                                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                        sb.setSpan(new ForegroundColorSpan(Color.parseColor(dm("#111827"))), st, sb.length(),
-                                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    }
-                }
-                tv.setText(sb);
-                tv.setPadding(0, 0, 0, dp(10));
-            }
-            card.addView(tv);
-            any = true;
-        }
-        if (!any) {
-            TextView empty = new TextView(this);
-            empty.setText(tr("لا توجد ملاحظات لهذا الإصدار", "No notes for this version"));
-            empty.setTextColor(Color.parseColor(dm("#6B7280")));
-            card.addView(empty);
-        }
-        root.addView(card);
     }
 
     private void openBackupScreen() {
@@ -4576,17 +4568,17 @@ public class MainActivity extends Activity {
                 KeyboardPreferences.LANG_AR, KeyboardPreferences.LANG_EN, KeyboardPreferences.LANG_ES,
                 KeyboardPreferences.LANG_HI, KeyboardPreferences.LANG_FR, KeyboardPreferences.LANG_UR,
                 KeyboardPreferences.LANG_ID, KeyboardPreferences.LANG_BN, KeyboardPreferences.LANG_FA,
-                KeyboardPreferences.LANG_PT, KeyboardPreferences.LANG_PT_BR));
+                KeyboardPreferences.LANG_PT, KeyboardPreferences.LANG_PT_BR, KeyboardPreferences.LANG_RU));
         java.util.List<String> nameList = new java.util.ArrayList<>(java.util.Arrays.asList(tr(
                 new String[]{"العربية", "الإنجليزية", "الإسبانية", "الهندية", "الفرنسية", "الأردية", "الإندونيسية", "البنغالية", "الفارسیة",
-                        "البرتغالية (البرتغال)", "البرتغالية (البرازيل)"},
+                        "البرتغالية (البرتغال)", "البرتغالية (البرازيل)", "الروسية"},
                 new String[]{"Arabic", "English", "Spanish", "Hindi", "French", "Urdu", "Indonesian", "Bangla", "Persian",
-                        "Portuguese (Portugal)", "Portuguese (Brazil)"})));
+                        "Portuguese (Portugal)", "Portuguese (Brazil)", "Russian"})));
         java.util.List<Integer> colorList = new java.util.ArrayList<>(java.util.Arrays.asList(
                 Color.parseColor("#10B981"), Color.parseColor("#3B82F6"), Color.parseColor("#F59E0B"),
                 Color.parseColor("#EC4899"), Color.parseColor("#8B5CF6"), Color.parseColor("#14B8A6"),
                 Color.parseColor("#EF4444"), Color.parseColor("#F97316"), Color.parseColor("#ffef63"),
-                Color.parseColor("#0EA5E9"), Color.parseColor("#84CC16")));
+                Color.parseColor("#0EA5E9"), Color.parseColor("#84CC16"), Color.parseColor("#6366F1")));
         // New languages get a bar only once enabled or used, so the other languages keep their chart.
         if (!prefs.getEnabledLanguages().contains(KeyboardPreferences.LANG_BN)
                 && prefs.getStat("stat_lang_" + KeyboardPreferences.LANG_BN) == 0) {
@@ -4596,7 +4588,7 @@ public class MainActivity extends Activity {
                 && prefs.getStat("stat_lang_" + KeyboardPreferences.LANG_ID) == 0) {
             removeChartLanguage(codeList, nameList, colorList, KeyboardPreferences.LANG_ID);
         }
-        for (String pt : new String[]{KeyboardPreferences.LANG_PT, KeyboardPreferences.LANG_PT_BR}) {
+        for (String pt : new String[]{KeyboardPreferences.LANG_PT, KeyboardPreferences.LANG_PT_BR, KeyboardPreferences.LANG_RU}) {
             if (!prefs.getEnabledLanguages().contains(pt) && prefs.getStat("stat_lang_" + pt) == 0) {
                 removeChartLanguage(codeList, nameList, colorList, pt);
             }
@@ -4730,7 +4722,7 @@ public class MainActivity extends Activity {
         LinearLayout root = createSubScreenTemplate(tr("الصوت والاهتزاز", "Sound & vibration"));
 
         root.addView(createSwitchTile(
-                tr("تفعيل صوت الكتابة الفوري (Zero-Latency SoundPool)", "Enable instant typing sound (Zero-Latency SoundPool)"),
+                tr("تفعيل صوت الكتابة", "Enable typing sound"),
                 tr("استجابة صوتية فورية مع 5 نغمات مختلفة", "Instant sound feedback with 5 tone profiles"),
                 prefs.isSoundEnabled(),
                 checked -> {
@@ -4977,6 +4969,57 @@ public class MainActivity extends Activity {
         ));
 
         root.addView(createClipRetentionTile());
+
+        // Which buttons sit in the clipboard panel's top bar: 1 to 4 of them.
+        final String[] btnIds = KeyboardPreferences.CLIP_BUTTONS_ALL;
+        final String[][] btnText = {
+                {tr("الإعدادات", "Settings"), null},
+                {tr("وضع اليد الواحدة", "One-handed mode"), tr("يظهر فقط إذا كان وضع اليد الواحدة مطفأ", "Shows only while one-handed mode is off")},
+                {tr("ارتفاع الكيبورد", "Keyboard height"), null},
+                {tr("الكتابة بالصوت", "Voice typing"), tr("يظهر فقط إذا كان زر المايك مطفأ في شريط الاقتراحات", "Shows only when the mic is off in the suggestion bar")},
+                {tr("تحرير النص", "Text editing"), tr("أسهم وتحديد ونسخ ولصق لتحريك المؤشر وتحرير النص", "Arrows, select, copy and paste to move the cursor and edit text")},
+        };
+        final List<String> chosen = new ArrayList<>(prefs.getClipHeaderButtons());
+        final View[] btnTiles = new View[btnIds.length];
+        for (int i = 0; i < btnIds.length; i++) {
+            final String id = btnIds[i];
+            final ModernToggleSwitch[] sw = new ModernToggleSwitch[1];
+            btnTiles[i] = createSwitchTile(btnText[i][0], btnText[i][1], chosen.contains(id), checked -> {
+                if (checked) {
+                    if (chosen.size() >= KeyboardPreferences.CLIP_BUTTONS_MAX) {
+                        if (sw[0] != null) sw[0].setChecked(false, true);
+                        showCoolToast(tr("الحد الأقصى 4 أزرار، أطفئ زراً أولاً", "Up to 4 buttons. Turn one off first"), false);
+                        return;
+                    }
+                    if (!chosen.contains(id)) chosen.add(id);
+                } else {
+                    if (chosen.size() <= 1) {
+                        if (sw[0] != null) sw[0].setChecked(true, true);
+                        showCoolToast(tr("لازم يبقى زر واحد على الأقل", "Keep at least one button"), false);
+                        return;
+                    }
+                    chosen.remove(id);
+                }
+                prefs.setClipHeaderButtons(chosen);
+            });
+            if (btnTiles[i] instanceof ViewGroup && ((ViewGroup) btnTiles[i]).getChildCount() > 1
+                    && ((ViewGroup) btnTiles[i]).getChildAt(1) instanceof ModernToggleSwitch) {
+                sw[0] = (ModernToggleSwitch) ((ViewGroup) btnTiles[i]).getChildAt(1);
+            }
+        }
+        // Folded card like "One-handed mode": tap it to show the switches.
+        final LinearLayout iconsTmp = new LinearLayout(this);
+        iconsTmp.setOrientation(LinearLayout.VERTICAL);
+        addGroup(iconsTmp, "", btnTiles);
+        iconsTmp.removeViewAt(0); // the blue title; the fold card carries the title instead
+        final View[] iconRows = new View[iconsTmp.getChildCount()];
+        for (int i = 0; i < iconRows.length; i++) iconRows[i] = iconsTmp.getChildAt(i);
+        iconsTmp.removeAllViews();
+        View gap = new View(this);
+        gap.setLayoutParams(new LinearLayout.LayoutParams(1, dp(14)));
+        root.addView(gap);
+        addFoldSection(root, tr("الأيقونات اللي تظهر أعلى نافذة الحافظة (من 1 إلى 4)",
+                "Icons shown at the top of the clipboard panel (1 to 4)"), iconRows);
     }
 
     private void openShortcutsScreen() {
@@ -5018,12 +5061,97 @@ public class MainActivity extends Activity {
                 shortInput.setText("");
                 phraseInput.setText("");
                 populateShortcutsList(scListMount);
+                Object t = scListMount.getTag();
+                if (t instanceof Runnable[]) ((Runnable[]) t)[0].run();
             }
         }));
         populateShortcutsList(scListMount);
         card.addView(scListMount);
         root.addView(card);
 
+        // Ready-made shortcuts: nothing is active until the user adds one. None of them is a word
+        // in any of the keyboard's dictionaries, so they never fire during normal typing.
+        final LinearLayout readyCard = createGroupedWhiteCard();
+        readyCard.setPadding(dp(16), dp(14), dp(16), dp(10));
+        final Runnable[] fillReady = new Runnable[1];
+        fillReady[0] = () -> {
+            readyCard.removeAllViews();
+            TextView title = new TextView(this);
+            title.setText(tr("اختصارات جاهزة", "Ready-made shortcuts"));
+            title.setTextColor(Color.parseColor(dm("#1F2937")));
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+            readyCard.addView(title);
+            TextView note = new TextView(this);
+            note.setText(tr("غير مفعّلة حتى تضيفها. ولا واحد منها كلمة حقيقية، فما تتعارض مع الكتابة العادية.",
+                    "Off until you add them. None of them is a real word, so they never get in the way of normal typing."));
+            note.setTextColor(Color.parseColor(dm("#6B7280")));
+            note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+            note.setPadding(0, dp(4), 0, dp(8));
+            readyCard.addView(note);
+            String[][] items = {
+                    {"ltt", KeyboardPreferences.TOKEN_TIME, tr("الوقت الحالي", "Current time")},
+                    {"ldd", KeyboardPreferences.TOKEN_DATE, tr("تاريخ اليوم", "Today's date")},
+                    {"ldt", KeyboardPreferences.TOKEN_DATETIME, tr("التاريخ والوقت", "Date and time")},
+                    {"emm", null, tr("إيميلك", "Your email")},
+                    {"phh", null, tr("رقم جوالك", "Your phone number")},
+            };
+            Map<String, String> existing = prefs.getShortcuts();
+            for (String[] it : items) {
+                final String key = it[0], token = it[1];
+                final boolean added = existing.containsKey(key);
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(0, dp(6), 0, dp(6));
+                TextView label = new TextView(this);
+                SpannableStringBuilder sb = new SpannableStringBuilder();
+                SpannableString keySpan = new SpannableString(key);
+                keySpan.setSpan(new ForegroundColorSpan(Color.parseColor(dm("#6B7280"))), 0, key.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.append(keySpan).append("   ").append(it[2]);
+                label.setText(sb);
+                label.setTextColor(Color.parseColor(dm("#1F2937")));
+                label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+                label.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                row.addView(label);
+                TextView btn = new TextView(this);
+                btn.setText(added ? tr("مضاف", "Added") : tr("إضافة", "Add"));
+                btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+                btn.setTypeface(Typeface.DEFAULT_BOLD);
+                btn.setTextColor(added ? Color.parseColor(dm("#9CA3AF")) : tealB);
+                btn.setPadding(dp(14), dp(6), dp(14), dp(6));
+                btn.setBackground(borderedBox(dm("#F8FAFC"), dm("#E2E8F0"), 16));
+                if (!added) {
+                    btn.setOnClickListener(v -> {
+                        if (token != null) {
+                            prefs.addShortcut(key, token);
+                            populateShortcutsList(scListMount);
+                            fillReady[0].run();
+                        } else {
+                            // Email and phone are the user's own: fill the form, they type the rest.
+                            shortInput.setText(key);
+                            phraseInput.setText("");
+                            phraseInput.requestFocus();
+                            showCoolToast("emm".equals(key)
+                                    ? tr("اكتب إيميلك ثم اضغط حفظ الاختصار", "Type your email, then tap Save shortcut")
+                                    : tr("اكتب رقم جوالك ثم اضغط حفظ الاختصار", "Type your phone number, then tap Save shortcut"), false);
+                        }
+                    });
+                }
+                row.addView(btn);
+                readyCard.addView(row);
+            }
+        };
+        fillReady[0].run();
+        root.addView(readyCard);
+        scListMount.setTag(fillReady);
+    }
+
+    private String shortcutPhraseLabel(String phrase) {
+        if (KeyboardPreferences.TOKEN_TIME.equals(phrase)) return tr("الوقت الحالي", "Current time");
+        if (KeyboardPreferences.TOKEN_DATE.equals(phrase)) return tr("تاريخ اليوم", "Today's date");
+        if (KeyboardPreferences.TOKEN_DATETIME.equals(phrase)) return tr("التاريخ والوقت", "Date and time");
+        return phrase;
     }
 
     private void populateShortcutsList(final LinearLayout container) {
@@ -5045,7 +5173,7 @@ public class MainActivity extends Activity {
             SpannableStringBuilder rowText = new SpannableStringBuilder();
             rowText.append(shortcutSpan);
             rowText.append("   ");
-            rowText.append(e.getValue());
+            rowText.append(shortcutPhraseLabel(e.getValue()));
             tv.setText(rowText);
             tv.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
             tv.setTextColor(Color.parseColor(dm("#1F2937")));
@@ -5060,6 +5188,9 @@ public class MainActivity extends Activity {
             del.setOnClickListener(v -> {
                 prefs.removeShortcut(e.getKey());
                 populateShortcutsList(container);
+                // A removed ready-made shortcut can be added again from its card.
+                Object t = container.getTag();
+                if (t instanceof Runnable[]) ((Runnable[]) t)[0].run();
             });
 
             row.addView(tv);

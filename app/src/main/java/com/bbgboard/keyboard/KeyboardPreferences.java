@@ -58,8 +58,9 @@ public class KeyboardPreferences {
     // Portuguese: Portugal and Brazil are two separate languages (own word lists, own learned words).
     public static final String LANG_PT = "pt";
     public static final String LANG_PT_BR = "pt_br";
+    public static final String LANG_RU = "ru";
     // Every language the keyboard knows how to type in, in the order they're offered in settings.
-    public static final String[] ALL_LANGUAGES = {LANG_AR, LANG_EN, LANG_ES, LANG_HI, LANG_FA, LANG_FR, LANG_UR, LANG_ID, LANG_BN, LANG_PT, LANG_PT_BR};
+    public static final String[] ALL_LANGUAGES = {LANG_AR, LANG_EN, LANG_ES, LANG_HI, LANG_FA, LANG_FR, LANG_UR, LANG_ID, LANG_BN, LANG_PT, LANG_PT_BR, LANG_RU};
 
     public static final int SWIPE_SOUND_BB_AIR_FLICK = 0;
     public static final int SWIPE_SOUND_VELVET_BRUSH = 1;
@@ -289,8 +290,8 @@ public class KeyboardPreferences {
         prefs.edit().putFloat("key_font_scale", clamped).apply();
     }
 
-    /** The keyboard size shown as the default (100%) in Settings; Reset in the resize popup returns to it. */
-    public static final float DEFAULT_KEYBOARD_SCALE = 1.0f;
+    /** The real default size. Settings shows it as 100%, so the slider maps shown % = scale / this. */
+    public static final float DEFAULT_KEYBOARD_SCALE = 1.04f;
 
     public float getKeyboardScale() {
         return prefs.getFloat("keyboard_scale", DEFAULT_KEYBOARD_SCALE);
@@ -941,6 +942,48 @@ public class KeyboardPreferences {
         prefs.edit().putBoolean("swipe_delete_word_enabled", enabled).apply();
     }
 
+    // Buttons that can sit in the clipboard panel's top bar (1 to 4 of them, in this order).
+    public static final String CLIP_BTN_SETTINGS = "settings";
+    public static final String CLIP_BTN_ONE_HAND = "onehand";
+    public static final String CLIP_BTN_RESIZE = "resize";
+    public static final String CLIP_BTN_MIC = "mic";
+    public static final String CLIP_BTN_EDIT = "edit";
+    public static final String[] CLIP_BUTTONS_ALL = {CLIP_BTN_SETTINGS, CLIP_BTN_ONE_HAND, CLIP_BTN_RESIZE, CLIP_BTN_MIC, CLIP_BTN_EDIT};
+    public static final int CLIP_BUTTONS_MAX = 4;
+    private static final String CLIP_BUTTONS_DEFAULT = "settings,onehand,resize,mic";
+
+    public List<String> getClipHeaderButtons() {
+        List<String> out = new ArrayList<>();
+        String raw = prefs.getString("clip_header_buttons", CLIP_BUTTONS_DEFAULT);
+        List<String> known = Arrays.asList(CLIP_BUTTONS_ALL);
+        for (String b : raw.split(",")) {
+            String t = b.trim();
+            if (known.contains(t) && !out.contains(t) && out.size() < CLIP_BUTTONS_MAX) out.add(t);
+        }
+        if (out.isEmpty()) out.addAll(Arrays.asList(CLIP_BUTTONS_DEFAULT.split(",")));
+        return out;
+    }
+
+    public void setClipHeaderButtons(List<String> buttons) {
+        StringBuilder sb = new StringBuilder();
+        for (String b : CLIP_BUTTONS_ALL) {
+            if (buttons.contains(b)) {
+                if (sb.length() > 0) sb.append(',');
+                sb.append(b);
+            }
+        }
+        prefs.edit().putString("clip_header_buttons", sb.toString()).apply();
+    }
+
+    /** Quick swipes to delete in a row start removing two words, then three. Off by default. */
+    public boolean isFastSwipeDelete() {
+        return prefs.getBoolean("fast_swipe_delete", false);
+    }
+
+    public void setFastSwipeDelete(boolean enabled) {
+        prefs.edit().putBoolean("fast_swipe_delete", enabled).apply();
+    }
+
     public boolean isHideEmojiKey() {
         return prefs.getBoolean("hide_emoji_key", false);
     }
@@ -1142,7 +1185,32 @@ public class KeyboardPreferences {
         saveShortcutsMap(map);
     }
 
+    // A shortcut's phrase can hold these; they are filled in with the current date/time each
+    // time the shortcut is used. Only the ready-made shortcuts put them there.
+    public static final String TOKEN_TIME = "{time}";
+    public static final String TOKEN_DATE = "{date}";
+    public static final String TOKEN_DATETIME = "{datetime}";
+
+    private String fillShortcutTokens(String phrase) {
+        if (phrase == null || phrase.indexOf('{') < 0) return phrase;
+        try {
+            java.util.Date now = new java.util.Date();
+            String time = android.text.format.DateFormat.getTimeFormat(appCtx).format(now);
+            String date = android.text.format.DateFormat.getDateFormat(appCtx).format(now);
+            return phrase.replace(TOKEN_DATETIME, date + " " + time)
+                    .replace(TOKEN_TIME, time)
+                    .replace(TOKEN_DATE, date);
+        } catch (Exception e) {
+            AppLogger.log("KeyboardPreferences", "fillShortcutTokens()", e);
+            return phrase;
+        }
+    }
+
     public String findShortcutExpansion(String typedWord) {
+        return fillShortcutTokens(findShortcutExpansionRaw(typedWord));
+    }
+
+    private String findShortcutExpansionRaw(String typedWord) {
         if (typedWord == null || typedWord.isEmpty()) return null;
         Map<String, String> map = getShortcuts();
         String typed = typedWord.trim();
